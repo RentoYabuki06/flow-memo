@@ -47,11 +47,15 @@ export function makeSeed(count: number, today: number): Uint8Array {
   // 書かなかった日も混ぜる。今日は空けておく
   const span = Math.max(150, Math.ceil(count / 12));
   const days = Array.from({ length: span }, (_, i) => midnight - (i + 1) * DAY).filter((_, i) => i < 4 || rnd() > 0.32);
+  // 日によって書く量を変える
+  const weight = days.map(() => 0.3 + rnd() ** 3 * 5);
+  const sum = weight.reduce((a, b) => a + b, 0);
+  const edge = weight.map(((acc) => (w: number) => (acc += w / sum))(0));
   const memos: Record<string, unknown>[] = [];
   const attachments: Record<string, unknown>[] = [];
   const files: Zippable = {};
   for (let i = 0; i < count; i++) {
-    const at = days[Math.min(days.length - 1, Math.floor((i / count) * days.length))]! + Math.floor((7 + rnd() * 15) * 3_600_000);
+    const at = days[Math.max(0, edge.findIndex((e) => i / count < e))]! + Math.floor((7 + rnd() * 15) * 3_600_000);
     const id = uuid();
     const r = rnd();
     let body = r < 0.1 ? `${pick(ASK)}\n#問い` : r < 0.25 ? Array.from({ length: 4 + Math.floor(rnd() * 6) }, () => pick(LONG)).join("\n\n") : r < 0.32 ? `**今日のこと**\n- ${pick(SHORT)}\n- ${pick(SHORT)}\n- ${pick(SHORT)}` : r < 0.36 ? `${pick(SHORT)}\nhttps://example.com/articles/${i}#section` : pick(SHORT);

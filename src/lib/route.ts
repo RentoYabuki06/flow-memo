@@ -22,12 +22,24 @@ function read(): Route {
 }
 
 let attached = false;
+let lastState: object | null = null;
+
+/** 目印のない履歴（初回や、URLを直接書き換えた移動）に目印を付ける。 */
+function markEntry(): boolean {
+  const state = window.history.state as { fmKey?: string } | null;
+  if (state?.fmKey) return false;
+  // Next.js は自分の情報がない履歴に戻ると再読み込みするため、直前の履歴から引き継ぐ
+  window.history.replaceState({ ...lastState, ...state, fmKey: crypto.randomUUID() }, "");
+  return true;
+}
 
 function get(): Route {
   if (!attached) {
     // 最初に読む時点から見張る。描画と購読のあいだに移動されても取りこぼさない
     attached = true;
     window.history.scrollRestoration = "manual";
+    markEntry();
+    lastState = window.history.state as object | null;
     window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", () => read().hash !== get().hash && update());
   }
@@ -47,6 +59,7 @@ function remember() {
 }
 
 function update() {
+  lastState = window.history.state as object | null;
   current = read();
   listeners.forEach((fn) => fn());
 }
@@ -69,8 +82,10 @@ function restore(key: string) {
 function onPop() {
   // この時点では画面はまだ移動前のまま
   remember();
+  const fresh = markEntry();
   update();
-  restore(get().key);
+  if (fresh) window.scrollTo(0, 0);
+  else restore(get().key);
 }
 
 function subscribe(fn: () => void) {

@@ -22,6 +22,7 @@ export async function menu(p: Page, text: string, item: string) {
 }
 
 export async function seed(p: Page, count: number, at = Date.now()) {
+  await p.locator("main header").waitFor(); // 起動が終わってから移動する
   await p.goto(`${new URL(p.url()).origin}/#/settings`);
   await p.locator('input[type=file][accept*=zip]').setInputFiles({ name: "seed.zip", mimeType: "application/zip", buffer: Buffer.from(makeSeed(count, at)) });
   await expect(p.getByTestId("backup-added")).toHaveText(`${count}件`, { timeout: 60_000 });

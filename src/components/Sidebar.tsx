@@ -39,7 +39,7 @@ function TagRow({ tag, tags, depth, active, onNavigate }: { tag: TagInfo; tags: 
             <Icon name={open ? "down" : "right"} size={14} />
           </button>
         ) : <span className="w-8 shrink-0 desk:w-6" />}
-        <Link to={tagHref(tag.path)} onNavigate={onNavigate} aria-current={active === tag.key ? "page" : undefined} className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-sm desk:min-h-8 ${active === tag.key ? "bg-green-soft text-green-ink" : "hover:bg-hover"}`}>
+        <Link to={tagHref(tag.path)} onNavigate={onNavigate} aria-current={active === tag.key ? "page" : undefined} className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md pr-2.5 pl-1.5 text-sm desk:min-h-8 ${active === tag.key ? "bg-green-soft text-green-ink" : "hover:bg-hover"}`}>
           <span className="min-w-0 flex-1 truncate">{name}</span>
           <span className="text-xs text-sub">{tag.count.toLocaleString()}</span>
         </Link>

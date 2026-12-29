@@ -84,12 +84,12 @@ function SearchPanel({ filter, set, onClose }: { filter: Filter; set: (f: Filter
     return () => window.removeEventListener("flow-memo:search", focus);
   }, []);
   return (
-    <div role="search" className="rounded-[10px] border border-line bg-card p-2">
+    <div role="search" className="rounded-[10px] border border-line bg-card p-2 focus-within:border-green">
       <div className="flex items-center gap-1">
         <span className="pl-2 text-sub"><Icon name="search" size={18} /></span>
         <input ref={input} type="search" value={filter.text} onChange={(e) => set({ ...filter, text: e.target.value })} aria-label="本文とタグを検索" placeholder="本文とタグを検索（空白で区切ると AND）" enterKeyHint="search"
           onKeyDown={(e) => e.key === "Escape" && !e.nativeEvent.isComposing && (e.preventDefault(), onClose())}
-          className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-base [&::-webkit-search-cancel-button]:hidden" />
+          className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-base outline-none [&::-webkit-search-cancel-button]:hidden" />
         <Button className="border-none px-3" aria-expanded={more} onClick={() => setMore(!more)}>条件</Button>
         <IconButton icon="close" label="検索を閉じる" onClick={onClose} />
       </div>

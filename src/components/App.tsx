@@ -186,7 +186,7 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
       {desktop && <aside className="sticky top-0 -ml-2.5 h-dvh overflow-y-auto py-6 [scrollbar-width:thin]"><Sidebar /></aside>}
       {!desktop && (
         <dialog ref={drawer} aria-label="メニュー" onClick={(e) => e.target === drawer.current && drawer.current.close()} className="drawer m-0 h-dvh max-h-none w-[min(19rem,85vw)] max-w-none overflow-y-auto bg-bg p-4 pt-[max(1rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))]">
-          <div className="flex justify-end"><IconButton icon="close" label="メニューを閉じる" className="-mt-2 -mr-2 -mb-8" onClick={() => drawer.current?.close()} /></div>
+          <div className="flex justify-end"><IconButton icon="close" label="メニューを閉じる" className="relative z-10 -mt-2 -mr-2 -mb-9" onClick={() => drawer.current?.close()} /></div>
           <Sidebar onNavigate={() => drawer.current?.close()} />
         </dialog>
       )}

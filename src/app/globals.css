@@ -76,12 +76,14 @@ a {
 button:not(:disabled) {
   cursor: pointer;
 }
-:focus-visible {
-  outline: 2px solid var(--green-ink);
-  outline-offset: 2px;
-}
-textarea:focus-visible {
-  outline: none;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--green-ink);
+    outline-offset: 2px;
+  }
+  textarea:focus-visible {
+    outline: none;
+  }
 }
 .prose-ja {
   font-size: 1rem;

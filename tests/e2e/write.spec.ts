@@ -17,6 +17,11 @@ test.describe("スマートフォン", () => {
     await noOverflow(page);
     await page.getByRole("button", { name: "メニュー" }).tap();
     await expect(page.locator("dialog[open] [aria-current=date]")).toHaveAttribute("data-level", "1");
+    await page.getByRole("link", { name: "統計", exact: true }).tap();
+    await page.getByRole("button", { name: "メニュー", exact: true }).tap();
+    await page.getByRole("button", { name: "メニューを閉じる" }).tap();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "統計" })).toBeVisible();
   });
 
   test("スクロール中も1タップで書け、書きかけを引き継ぎ、元の位置に戻れる", async ({ page }) => {
