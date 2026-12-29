@@ -1,5 +1,6 @@
 /** 入力欄の編集操作。どれも「範囲を置き換える」形で返し、ブラウザーの取り消し履歴に載せる。 */
-import { OL_RE, UL_RE } from "./text";
+import { QUESTION_TAG } from "./tags";
+import { findTags, OL_RE, tagKey, UL_RE } from "./text";
 
 export type Edit = { from: number; to: number; insert: string; selStart: number; selEnd: number };
 
@@ -48,4 +49,16 @@ export function findTrigger(text: string, at: number): Trigger | null {
   const m = /(?<![A-Za-z0-9０-９_/&#＃@＠.])([#＃@＠])([^\s#＃@＠、。]*)$/u.exec(head);
   if (!m) return null;
   return { kind: /[#＃]/u.test(m[1]!) ? "tag" : "memo", from: at - m[0].length, to: at, query: m[2]! };
+}
+
+/** 末尾に「#問い」を付け外しする。カーソルは動かさず、そのまま書き続けられる。 */
+export function toggleQuestion(text: string, at: number): Edit {
+  const tag = findTags(text).find((t) => tagKey(t.path) === QUESTION_TAG);
+  if (!tag) {
+    const insert = `${/\s$/u.test(text) ? "" : " "}#${QUESTION_TAG}`;
+    return { from: text.length, to: text.length, insert, selStart: at, selEnd: at };
+  }
+  const from = text[tag.start - 1] === " " ? tag.start - 1 : tag.start;
+  const caret = at <= from ? at : Math.max(from, at - (tag.end - from));
+  return { from, to: tag.end, insert: "", selStart: caret, selEnd: caret };
 }

@@ -8,12 +8,14 @@ import { isEmptyFilter } from "@/lib/search";
 import { navigate, useRoute } from "@/lib/route";
 import { SyncEngine } from "@/lib/sync/engine";
 import { refreshSubscription } from "@/lib/push";
+import { openQuestions, shareQuestions } from "@/lib/dailyTheme";
 import { themeAt } from "@/lib/themes";
 import { getSupabase, SupabaseRemote, syncConfigured } from "@/lib/sync/supabase";
 import type { Memo } from "@/lib/types";
 import { Ctx, flushDrafts, useApp, useDesktop, type AppContext, type Toast } from "./context";
 import { Editor, loadDraft, type EditorHandle, type LoadedDraft } from "./Editor";
 import { SettingsView } from "./Settings";
+import { TomorrowView } from "./TomorrowView";
 import { openSearch, Sidebar } from "./Sidebar";
 import { applyTheme } from "./theme";
 import { Notices, Timeline, useHomeFilter } from "./Timeline";
@@ -120,7 +122,7 @@ export function App() {
   );
 }
 
-const TITLES: Record<string, string> = { "": "すべてのメモ", memo: "メモ", review: "今日の振り返り", random: "ランダムに読む", stats: "統計", trash: "ゴミ箱", settings: "設定", conflicts: "重なった変更" };
+const TITLES: Record<string, string> = { "": "すべてのメモ", memo: "メモ", review: "今日の振り返り", random: "ランダムに読む", stats: "統計", trash: "ゴミ箱", settings: "設定", conflicts: "重なった変更", tomorrow: "明日の朝のテーマ" };
 
 function useScrolled(): boolean {
   return useSyncExternalStore(
@@ -171,20 +173,34 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
   const searching = home && (searchOpen || !!filter.text);
 
   useEffect(() => {
-    const start = (n: unknown) => {
+    const start = (n: unknown, question: unknown) => {
+      const memo = typeof question === "string" ? repo.index.get(question) : undefined;
+      if (memo && !memo.trashedAt) return compose(memo);
       const text = themeAt(n);
       if (text) composeTheme(text);
     };
-    const onMessage = (e: MessageEvent<{ type?: string; theme?: unknown }>) => e.data?.type === "theme" && start(e.data.theme);
+    const onMessage = (e: MessageEvent<{ type?: string; theme?: unknown; question?: unknown }>) => {
+      if (e.data?.type === "theme") start(e.data.theme, e.data.question);
+      if (e.data?.type === "tomorrow") navigate("tomorrow");
+    };
     navigator.serviceWorker?.addEventListener("message", onMessage);
-    const opened = new URLSearchParams(window.location.search).get("theme");
-    if (opened !== null) {
+    const params = new URLSearchParams(window.location.search);
+    const opened = params.get("theme");
+    const question = params.get("question");
+    if (opened !== null || question !== null) {
       window.history.replaceState(window.history.state, "", `/${window.location.hash}`);
       // 入力欄の準備が終わってから開く
-      requestAnimationFrame(() => start(Number(opened)));
+      requestAnimationFrame(() => start(opened === null ? undefined : Number(opened), question));
     }
     return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
-  }, [composeTheme]);
+  }, [repo, compose, composeTheme]);
+
+  // アプリを閉じている間も通知に使えるよう、考えたいことの候補を渡しておく
+  useEffect(() => {
+    const share = () => void shareQuestions(openQuestions(repo.index)).catch(() => {});
+    share();
+    return repo.index.subscribe(share);
+  }, [repo]);
 
   useEffect(() => {
     if (account) void refreshSubscription(repo).catch(() => {});
@@ -238,6 +254,7 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
           {route.view === "stats" && <StatsView />}
           {route.view === "trash" && <TrashView />}
           {route.view === "settings" && <SettingsView />}
+          {route.view === "tomorrow" && <TomorrowView />}
           {route.view === "conflicts" && <ConflictsView />}
         </div>
       </main>
