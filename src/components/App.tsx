@@ -7,6 +7,8 @@ import { quoteFrom, Repo } from "@/lib/repo";
 import { isEmptyFilter } from "@/lib/search";
 import { navigate, useRoute } from "@/lib/route";
 import { SyncEngine } from "@/lib/sync/engine";
+import { refreshSubscription } from "@/lib/push";
+import { themeAt } from "@/lib/themes";
 import { getSupabase, SupabaseRemote, syncConfigured } from "@/lib/sync/supabase";
 import type { Memo } from "@/lib/types";
 import { Ctx, flushDrafts, useApp, useDesktop, type AppContext, type Toast } from "./context";
@@ -141,7 +143,11 @@ function Shell({ session, switchAccount, toast }: { session: Session } & Pick<Ap
     flushSync(() => setOverlay(true));
     editor.current?.open(m && quoteFrom(m));
   }, []);
-  const ctx = useMemo<AppContext>(() => ({ repo, engine, account, switchAccount, toast, compose }), [repo, engine, account, switchAccount, toast, compose]);
+  const composeTheme = useCallback((text: string) => {
+    flushSync(() => setOverlay(true));
+    editor.current?.open({ id: "", text });
+  }, []);
+  const ctx = useMemo<AppContext>(() => ({ repo, engine, account, switchAccount, toast, compose, composeTheme }), [repo, engine, account, switchAccount, toast, compose, composeTheme]);
   const print = route.view === "print";
   return (
     <Ctx value={ctx}>
@@ -153,7 +159,7 @@ function Shell({ session, switchAccount, toast }: { session: Session } & Pick<Ap
 }
 
 function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; editor: React.RefObject<EditorHandle | null>; overlay: boolean; setOverlay: (v: boolean) => void }) {
-  const { compose, toast } = useApp();
+  const { compose, composeTheme, toast, repo, account } = useApp();
   const route = useRoute();
   const filter = useHomeFilter();
   const desktop = useDesktop();
@@ -163,6 +169,26 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
   const [write] = useState(() => new URLSearchParams(window.location.search).get("write") === "1");
   const home = route.view === "" || !(route.view in TITLES);
   const searching = home && (searchOpen || !!filter.text);
+
+  useEffect(() => {
+    const start = (n: unknown) => {
+      const text = themeAt(n);
+      if (text) composeTheme(text);
+    };
+    const onMessage = (e: MessageEvent<{ type?: string; theme?: unknown }>) => e.data?.type === "theme" && start(e.data.theme);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    const opened = new URLSearchParams(window.location.search).get("theme");
+    if (opened !== null) {
+      window.history.replaceState(window.history.state, "", `/${window.location.hash}`);
+      // 入力欄の準備が終わってから開く
+      requestAnimationFrame(() => start(Number(opened)));
+    }
+    return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
+  }, [composeTheme]);
+
+  useEffect(() => {
+    if (account) void refreshSubscription(repo).catch(() => {});
+  }, [repo, account]);
 
   useEffect(() => {
     if (write) window.history.replaceState(window.history.state, "", `/${window.location.hash}`);

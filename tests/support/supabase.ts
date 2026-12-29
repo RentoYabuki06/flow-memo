@@ -5,6 +5,7 @@
  */
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
+import { handle as dailyTheme } from "../../supabase/functions/daily-theme/handler.ts";
 import { startPg } from "./pg.ts";
 
 const PORT = Number(process.argv[2] ?? 54399);
@@ -14,6 +15,7 @@ const accounts = new Map<string, { password: string; confirmed: boolean }>();
 const mails = new Map<string, { type: string; to: string }>();
 const refresh = new Map<string, { id: string; email: string }>();
 let down = false;
+const pushed: string[] = [];
 
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const sign = (body: string) => createHmac("sha256", SECRET).update(body).digest("base64url");
@@ -54,6 +56,7 @@ async function handle(req: IncomingMessage, url: URL, body: Buffer): Promise<unk
   }
   if (p === "/__test/down") return void (down = url.searchParams.get("on") === "1");
   if (p === "/__test/count") return (await db.pool.query("select count(*)::int n from memos m join auth.users u on u.id = m.user_id where u.email = $1 and purged_at is null", [url.searchParams.get("email")])).rows[0];
+  if (p === "/__test/pushed") return { endpoints: pushed };
   if (down) throw new HttpError(503, "down", "down");
 
   const link = (email: string, type: string) => mails.set(email, { type, to: url.searchParams.get("redirect_to") ?? "" });
@@ -90,7 +93,38 @@ async function handle(req: IncomingMessage, url: URL, body: Buffer): Promise<unk
   }
   if (p === "/auth/v1/logout") return {};
 
+  if (p === "/functions/v1/daily-theme") {
+    const env = {
+      url: `http://127.0.0.1:${PORT}`, serviceKey: "server", anonKey: "test-key",
+      fetch: (async (u: string, init: RequestInit) => {
+        const fn = /\/rest\/v1\/rpc\/(\w+)$/.exec(u)?.[1];
+        if (fn) return Response.json((await db.asServer(fn, JSON.parse(String(init.body)))) ?? null);
+        if (u.startsWith("http://127.0.0.1")) return fetch(u, init);
+        pushed.push(u); // 配信サービスには送らず、宛先だけ控える
+        return new Response(null, { status: 201 });
+      }) as typeof fetch,
+    };
+    return dailyTheme(new Request(`http://x${p}`, { method: "POST", headers: { authorization: req.headers.authorization ?? "" }, body: new Uint8Array(body) }), env);
+  }
+
   const uid = userOf(req);
+  if (p === "/rest/v1/push_settings") {
+    if (req.method === "GET") {
+      const r = await db.as(uid, (c) => c.query("select send_minute from push_settings"));
+      return new Response(JSON.stringify(r.rows), { headers: { "content-type": "application/json" } });
+    }
+    const a = json();
+    const keep = String(req.headers.prefer).includes("ignore-duplicates");
+    await db.as(uid, (c) => c.query(
+      `insert into push_settings (send_minute, time_zone) values ($1, $2) on conflict (user_id) do ${keep ? "nothing" : "update set send_minute = excluded.send_minute, time_zone = excluded.time_zone"}`,
+      [a.send_minute ?? 420, a.time_zone]));
+    return {};
+  }
+  if (p === "/rest/v1/push_subscriptions") {
+    if (req.method === "DELETE") await db.as(uid, (c) => c.query("delete from push_subscriptions where endpoint = $1", [url.searchParams.get("endpoint")!.replace(/^eq\./, "")]));
+    else await db.as(uid, (c) => c.query("insert into push_subscriptions (endpoint) values ($1) on conflict do nothing", [json().endpoint]));
+    return {};
+  }
   const rpc = /^\/rest\/v1\/rpc\/(push_ops|pull_changes)$/.exec(p);
   if (rpc) {
     const a = json();

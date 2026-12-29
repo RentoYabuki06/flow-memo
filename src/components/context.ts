@@ -18,6 +18,8 @@ export type AppContext = {
   toast: (text: string, action?: Toast["action"]) => void;
   /** 今の画面に重ねて入力欄を開く */
   compose: (quote?: Memo) => void;
+  /** テーマを引用として添えて入力欄を開く */
+  composeTheme: (text: string) => void;
 };
 
 export const Ctx = createContext<AppContext | null>(null);

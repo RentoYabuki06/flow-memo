@@ -91,7 +91,7 @@ function QuoteBlocks({ memo }: { memo: IndexedMemo }) {
   const { index } = useApp().repo;
   return memo.quotes.map((q, i) => {
     const src = q.id ? index.get(q.id) : undefined;
-    const gone = !src ? "引用元は削除されています" : src.trashedAt ? "引用元はゴミ箱にあります" : null;
+    const gone = !q.id ? null : !src ? "引用元は削除されています" : src.trashedAt ? "引用元はゴミ箱にあります" : null;
     const text = <><span className="line-clamp-3 [overflow-wrap:anywhere]">{q.text}</span>{gone && <span className="text-xs">（{gone}）</span>}</>;
     const cls = "mb-2 block rounded-r-md border-l-3 border-line bg-bg px-3 py-2 text-sm leading-relaxed text-sub";
     return src && !src.trashedAt ? <Link key={i} to={`memo/${q.id}`} aria-label={`引用元を開く: ${q.text}`} className={`${cls} hover:border-green hover:text-ink`}>{text}</Link> : <div key={i} className={cls}>{text}</div>;
