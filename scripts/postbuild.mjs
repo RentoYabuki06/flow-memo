@@ -5,6 +5,11 @@ import path from "node:path";
 import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
+// 設定漏れのまま公開すると、同期のない版に置き換わってしまう。その前に止める
+if (process.env.VERCEL_ENV === "production" && !(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)) {
+  console.error("Vercel の環境変数 NEXT_PUBLIC_SUPABASE_URL と NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY を設定してください。");
+  process.exit(1);
+}
 const OUT = "out";
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : "";
 
