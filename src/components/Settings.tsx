@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { createBackup, readBackup, type LoadedBackup } from "@/lib/backup";
+import { clearAuthLink, takeAuthLink } from "@/lib/authLink";
 import { dayKey, DEFAULT_TZ, formatDateTime, isValidTimeZone } from "@/lib/dates";
 import { Repo, type ImportData, type ImportResult } from "@/lib/repo";
 import { navigate } from "@/lib/route";
@@ -14,11 +15,24 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-[10px] border border-line bg-card p-4 text-sm leading-relaxed desk:p-5"><h2 className="mb-3 font-semibold">{title}</h2>{children}</section>;
 }
 
-function SignIn({ email: known = "" }: { email?: string }) {
-  const { switchAccount, account, engine, toast } = useApp();
-  const [email, setEmail] = useState(known);
-  const [sent, setSent] = useState(false);
-  const [code, setCode] = useState("");
+const MIN_PASSWORD = 8;
+
+function authMessage(e: unknown): string {
+  const { status, code } = e as { status?: number; code?: string };
+  switch (code) {
+    case "invalid_credentials": return "メールアドレスかパスワードが違います。";
+    case "email_not_confirmed": return "メールアドレスの確認が済んでいません。届いたメールのリンクを開いてください。";
+    case "weak_password": return "パスワードが短すぎるか、推測されやすいものです。別のものにしてください。";
+    case "same_password": return "今と同じパスワードです。別のものにしてください。";
+    case "signup_disabled": return "このアプリでは新しい登録を受け付けていません。";
+    case "email_address_not_authorized": return "このアドレスには確認メールを送れません。Supabase に登録したアドレスを使ってください。";
+  }
+  if (status === 429) return "短い間に何度も試したため、一時的に止められています。時間をおいてお試しください。";
+  if (!status || status >= 500) return "接続できませんでした。通信状態を確かめてください。";
+  return "うまくいきませんでした。入力した内容を確かめてください。";
+}
+
+function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const run = async (fn: () => Promise<void>) => {
@@ -27,35 +41,110 @@ function SignIn({ email: known = "" }: { email?: string }) {
     try {
       await fn();
     } catch (e) {
-      const status = (e as { status?: number }).status;
-      setError(status === 429 ? "短い間に何度も送信しました。少し待ってからお試しください。" : !status ? "接続できませんでした。通信状態を確かめてください。" : sent ? "コードが違うか、期限が切れています。" : "コードを送れませんでした。メールアドレスを確かめてください。");
+      setError(authMessage(e));
     } finally {
       setBusy(false);
     }
   };
-  const send = () => run(async () => {
-    const { error } = await (await getSupabase()).auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-    if (error) throw error;
-    setSent(true);
+  return { busy, error, setError, run };
+}
+
+const here = () => `${window.location.origin}/`;
+
+function SignIn({ email: known = "" }: { email?: string }) {
+  const { switchAccount, account, engine, toast } = useApp();
+  const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
+  const [email, setEmail] = useState(known);
+  const [password, setPassword] = useState("");
+  const [notice, setNotice] = useState(() => {
+    const link = takeAuthLink();
+    return link?.kind === "confirmed" ? "メールアドレスを確認しました。ログインしてください。" : link?.kind === "expired" ? "リンクの期限が切れているか、すでに使われています。確認が済んでいれば、そのままログインできます。" : "";
   });
-  const verify = () => run(async () => {
-    const { data, error } = await (await getSupabase()).auth.verifyOtp({ email: email.trim(), token: code.replace(/\D/g, ""), type: "email" });
-    if (error || !data.user) throw error ?? new Error("no user");
+  const { busy, error, setError, run } = useSubmit();
+  const go = (m: typeof mode) => { setMode(m); setError(""); setNotice(""); setPassword(""); };
+  const submit = () => run(async () => {
+    const { auth } = await getSupabase();
+    const address = email.trim();
+    if (mode === "forgot") {
+      const { error } = await auth.resetPasswordForEmail(address, { redirectTo: here() });
+      if (error) throw error;
+      setNotice("登録済みのアドレスなら、再設定用のメールが届きます。このブラウザーでリンクを開いてください。");
+      return;
+    }
+    if (mode === "up") {
+      const { data, error } = await auth.signUp({ email: address, password, options: { emailRedirectTo: here() } });
+      if (error) throw error;
+      // すでに登録のあるアドレスでは、identities が空の利用者が返る
+      if (data.user && !data.user.identities?.length) {
+        go("in");
+        setNotice("このアドレスは登録済みです。ログインしてください。");
+        return;
+      }
+      if (!data.session) {
+        go("in");
+        setNotice("確認メールを送りました。リンクを開いて確認したら、ここでログインしてください。どの端末で開いてもかまいません。開いた先のページが表示されなくても、確認は済んでいます。");
+        return;
+      }
+    }
+    const { data, error } = await auth.signInWithPassword({ email: address, password });
+    if (error) throw error;
+    clearAuthLink();
     if (account?.uid === data.user.id) {
       toast("ログインしました");
       await engine?.sync();
-    } else await switchAccount({ uid: data.user.id, email: data.user.email ?? email });
+    } else await switchAccount({ uid: data.user.id, email: data.user.email ?? address });
   });
+  const link = "min-h-11 text-sm text-green-ink hover:underline";
   return (
-    <form className="mt-3 flex max-w-sm flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void (sent ? verify() : send()); }}>
-      <label className="text-xs text-sub">メールアドレス<input type="email" required autoComplete="email" value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${field}`} /></label>
-      {sent && <label className="text-xs text-sub">メールに届いたコード<input inputMode="numeric" autoComplete="one-time-code" required autoFocus value={code} onChange={(e) => setCode(e.target.value)} className={`mt-1 tracking-widest ${field}`} /></label>}
+    <form className="mt-3 flex max-w-sm flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      {notice && <p role="status" className="rounded-lg bg-green-soft px-3 py-2">{notice}</p>}
+      <label className="text-xs text-sub">メールアドレス<input type="email" name="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${field}`} /></label>
+      {mode !== "forgot" && (
+        <label className="text-xs text-sub">{mode === "up" ? `パスワード（${MIN_PASSWORD}文字以上）` : "パスワード"}
+          <input key={mode} type="password" name="password" required minLength={mode === "up" ? MIN_PASSWORD : undefined} autoComplete={mode === "up" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className={`mt-1 ${field}`} />
+        </label>
+      )}
       {error && <p role="alert" className="text-danger">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" kind="primary" disabled={busy}>{sent ? "ログイン" : "コードを送る"}</Button>
-        {sent && <Button disabled={busy} onClick={() => { setSent(false); setCode(""); setError(""); }}>アドレスを直す</Button>}
+      <Button type="submit" kind="primary" disabled={busy}>{{ in: "ログイン", up: "登録する", forgot: "再設定メールを送る" }[mode]}</Button>
+      <div className="flex flex-wrap gap-x-5">
+        {mode === "in" ? <>
+          <button type="button" className={link} onClick={() => go("up")}>初めて使う</button>
+          <button type="button" className={link} onClick={() => go("forgot")}>パスワードを忘れた</button>
+        </> : <button type="button" className={link} onClick={() => go("in")}>ログインに戻る</button>}
       </div>
     </form>
+  );
+}
+
+/** 再設定メールのリンクから開いたとき。新しいパスワードを決めるまでは、ログインした状態にしない。 */
+function ResetPassword() {
+  const { switchAccount, account, engine, toast } = useApp();
+  const [link, setLink] = useState(takeAuthLink);
+  const [password, setPassword] = useState("");
+  const { busy, error, run } = useSubmit();
+  if (link?.kind !== "recovery") return null;
+  const close = () => { clearAuthLink(); setLink(null); };
+  const submit = () => run(async () => {
+    const { auth } = await getSupabase();
+    const session = await auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
+    if (session.error) throw session.error;
+    const { data, error } = await auth.updateUser({ password });
+    if (error) throw error;
+    toast("パスワードを変えました");
+    close();
+    if (account?.uid === data.user.id) await engine?.sync();
+    else await switchAccount({ uid: data.user.id, email: data.user.email ?? link.email });
+  });
+  return (
+    <Section title="新しいパスワード">
+      <p>{link.email} のパスワードを決めてください。</p>
+      <form className="mt-3 flex max-w-sm flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <input type="email" name="email" autoComplete="username" value={link.email} readOnly hidden />
+        <label className="text-xs text-sub">新しいパスワード（{MIN_PASSWORD}文字以上）<input type="password" name="new-password" required minLength={MIN_PASSWORD} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`mt-1 ${field}`} /></label>
+        {error && <p role="alert" className="text-danger">{error}</p>}
+        <div className="flex gap-2"><Button type="submit" kind="primary" disabled={busy}>変更してログイン</Button><Button disabled={busy} onClick={close}>やめる</Button></div>
+      </form>
+    </Section>
   );
 }
 
@@ -256,6 +345,7 @@ export function SettingsView() {
   const [tz, setTz] = useState(index.tz);
   return (
     <>
+      {syncConfigured && <ResetPassword />}
       <SyncSection />
       <BackupSection />
       <Section title="印刷・PDF">

@@ -87,7 +87,7 @@ test("端末のメモは本人が選んで取り込み、別の利用者には�
   await page.goto(`${SYNC}/#/settings`);
   await page.getByRole("button", { name: "ログアウト" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "ログアウト" }).click();
-  await expect(page.getByRole("button", { name: "コードを送る" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeVisible();
   await signIn(page, u2);
   await page.goto(`${SYNC}/#/`);
   await expect(area(page)).toHaveValue("");
@@ -108,7 +108,7 @@ async function signOutAndIn(page: import("@playwright/test").Page, email: string
   await page.goto(`${SYNC}/#/settings`);
   await page.getByRole("button", { name: "ログアウト" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "ログアウト" }).click();
-  await expect(page.getByRole("button", { name: "コードを送る" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toBeVisible();
   await signIn(page, email);
   await page.goto(`${SYNC}/#/`);
 }

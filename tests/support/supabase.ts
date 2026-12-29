@@ -10,7 +10,8 @@ import { startPg } from "./pg.ts";
 const PORT = Number(process.argv[2] ?? 54399);
 const SECRET = randomUUID();
 const db = await startPg();
-const codes = new Map<string, string>();
+const accounts = new Map<string, { password: string; confirmed: boolean }>();
+const mails = new Map<string, { type: string; to: string }>();
 const refresh = new Map<string, { id: string; email: string }>();
 let down = false;
 
@@ -41,25 +42,51 @@ class HttpError extends Error {
 async function handle(req: IncomingMessage, url: URL, body: Buffer): Promise<unknown> {
   const p = url.pathname;
   const json = () => JSON.parse(body.toString() || "{}");
-  if (p === "/__test/code") return { code: codes.get(url.searchParams.get("email")!) };
+  if (p === "/__test/mail") {
+    // 届いたメールのリンクを開いたことにして、戻り先のURLを返す
+    const email = url.searchParams.get("email")!;
+    const mail = mails.get(email);
+    if (!mail) return {};
+    mails.delete(email);
+    accounts.get(email)!.confirmed = true;
+    const s = session({ id: await db.addUser(email), email });
+    return { url: `${mail.to}#access_token=${s.access_token}&expires_in=3600&refresh_token=${s.refresh_token}&token_type=bearer&type=${mail.type}` };
+  }
   if (p === "/__test/down") return void (down = url.searchParams.get("on") === "1");
   if (p === "/__test/count") return (await db.pool.query("select count(*)::int n from memos m join auth.users u on u.id = m.user_id where u.email = $1 and purged_at is null", [url.searchParams.get("email")])).rows[0];
   if (down) throw new HttpError(503, "down", "down");
 
-  if (p === "/auth/v1/otp") {
-    codes.set(json().email, String(Math.floor(100000 + Math.random() * 900000)));
+  const link = (email: string, type: string) => mails.set(email, { type, to: url.searchParams.get("redirect_to") ?? "" });
+  if (p === "/auth/v1/signup") {
+    const { email, password } = json();
+    const known = accounts.get(email);
+    if (!known) accounts.set(email, { password, confirmed: false });
+    if (!known?.confirmed) link(email, "signup");
+    const id = await db.addUser(email);
+    return { id, email, aud: "authenticated", role: "authenticated", identities: known?.confirmed ? [] : [{ id, provider: "email" }], app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  }
+  if (p === "/auth/v1/recover") {
+    if (accounts.has(json().email)) link(json().email, "recovery");
     return {};
   }
-  if (p === "/auth/v1/verify") {
-    const { email, token } = json();
-    if (!token || codes.get(email) !== token) throw new HttpError(403, "otp_expired", "Token has expired or is invalid");
-    codes.delete(email);
+  if (p === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
+    const { email, password } = json();
+    const a = accounts.get(email);
+    if (!a || a.password !== password) throw new HttpError(400, "invalid_credentials", "Invalid login credentials");
+    if (!a.confirmed) throw new HttpError(400, "email_not_confirmed", "Email not confirmed");
     return session({ id: await db.addUser(email), email });
   }
   if (p === "/auth/v1/token") {
     const user = refresh.get(json().refresh_token);
     if (!user) throw new HttpError(400, "refresh_token_not_found", "Invalid Refresh Token");
     return session(user);
+  }
+  if (p === "/auth/v1/user") {
+    const id = userOf(req);
+    if (!id) throw new HttpError(401, "bad_jwt", "invalid JWT");
+    const { email } = (await db.pool.query("select email from auth.users where id = $1", [id])).rows[0];
+    if (req.method === "PUT") accounts.get(email)!.password = json().password;
+    return { id, email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
   }
   if (p === "/auth/v1/logout") return {};
 

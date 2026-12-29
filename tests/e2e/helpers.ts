@@ -30,13 +30,24 @@ export async function seed(p: Page, count: number, at = Date.now()) {
   await expect(p.getByText(`${count}件を復元しました`)).toBeVisible({ timeout: 120_000 });
 }
 
-export async function signIn(p: Page, email: string) {
+export const PASSWORD = "test-password-1";
+const registered = new Set<string>();
+
+export async function openMail(email: string): Promise<string> {
+  return (await (await fetch(`${EMU}/__test/mail?email=${encodeURIComponent(email)}`)).json()).url;
+}
+
+async function register(email: string) {
+  await fetch(`${EMU}/auth/v1/signup`, { method: "POST", body: JSON.stringify({ email, password: PASSWORD }) });
+  await openMail(email);
+  registered.add(email);
+}
+
+export async function signIn(p: Page, email: string, password = PASSWORD) {
+  if (!registered.has(email) && password === PASSWORD) await register(email);
   await p.goto(`${SYNC}/#/settings`);
   await p.getByLabel("メールアドレス").fill(email);
-  await p.getByRole("button", { name: "コードを送る" }).click();
-  await p.getByLabel("メールに届いたコード").waitFor();
-  const { code } = await (await fetch(`${EMU}/__test/code?email=${encodeURIComponent(email)}`)).json();
-  await p.getByLabel("メールに届いたコード").fill(code);
+  await p.getByLabel("パスワード").fill(password);
   await p.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(p.getByText(email, { exact: true })).toBeVisible();
 }

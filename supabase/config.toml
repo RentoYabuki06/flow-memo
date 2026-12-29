@@ -10,17 +10,8 @@ file_size_limit = "10MiB"
 [auth]
 site_url = "http://localhost:3000"
 additional_redirect_urls = []
+minimum_password_length = 8
 
 [auth.email]
 enable_signup = true
 enable_confirmations = true
-otp_length = 6
-otp_expiry = 3600
-
-[auth.email.template.confirmation]
-subject = "flow-memo のログインコード"
-content_path = "./supabase/templates/code.html"
-
-[auth.email.template.magic_link]
-subject = "flow-memo のログインコード"
-content_path = "./supabase/templates/code.html"

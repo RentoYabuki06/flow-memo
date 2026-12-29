@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
+import { takeAuthLink } from "@/lib/authLink";
 import { loadAccount, saveAccount, type Account } from "@/lib/account";
 import { quoteFrom, Repo } from "@/lib/repo";
 import { isEmptyFilter } from "@/lib/search";
@@ -41,6 +42,7 @@ export function App() {
 
   useEffect(() => {
     let on = true;
+    if (syncConfigured) takeAuthLink();
     openSession(syncConfigured ? loadAccount() : null).then(
       (s) => (on ? setSession(s) : s.repo.close()),
       () => on && setFailed(true),
