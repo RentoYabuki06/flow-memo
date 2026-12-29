@@ -110,14 +110,14 @@ async function handle(req: IncomingMessage, url: URL, body: Buffer): Promise<unk
   const uid = userOf(req);
   if (p === "/rest/v1/push_settings") {
     if (req.method === "GET") {
-      const r = await db.as(uid, (c) => c.query("select send_minute from push_settings"));
+      const r = await db.as(uid, (c) => c.query("select send_minute, night_minute, time_zone from push_settings"));
       return new Response(JSON.stringify(r.rows), { headers: { "content-type": "application/json" } });
     }
     const a = json();
     const keep = String(req.headers.prefer).includes("ignore-duplicates");
     await db.as(uid, (c) => c.query(
-      `insert into push_settings (send_minute, time_zone) values ($1, $2) on conflict (user_id) do ${keep ? "nothing" : "update set send_minute = excluded.send_minute, time_zone = excluded.time_zone"}`,
-      [a.send_minute ?? 420, a.time_zone]));
+      `insert into push_settings (send_minute, time_zone, night_minute) values ($1, $2, $3) on conflict (user_id) do ${keep ? "nothing" : "update set send_minute = excluded.send_minute, time_zone = excluded.time_zone, night_minute = excluded.night_minute"}`,
+      [a.send_minute ?? 420, a.time_zone, a.night_minute]));
     return {};
   }
   if (p === "/rest/v1/push_subscriptions") {

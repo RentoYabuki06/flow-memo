@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { openQuestions, pickQuestion, pickTheme } from "@/lib/dailyTheme";
+import { dayNumber, nextMorning, openQuestions, pickQuestion, pickTheme } from "@/lib/dailyTheme";
 import { toggleQuestion, type Edit } from "@/lib/edit";
 import { MemoIndex } from "@/lib/store";
 import { THEMES } from "@/lib/themes";
@@ -28,6 +28,28 @@ describe("考えたいこと", () => {
       expect(inSw(q, asked, 10)?.id).toBe(want);
     }
     expect(THEMES).toContain(pickTheme([], {}).text);
+    // 前の晩に決めたものが最優先。別の日のもの、もうないものは使わない
+    for (const f of [pickQuestion, inSw]) {
+      expect(f(q, { b: 10 }, 10, { id: "a", day: 10 })?.id).toBe("a");
+      expect(f(q, { a: 5 }, 10, { id: "a", day: 10 })?.id).toBe("a");
+      expect(f(q, {}, 10, { id: "a", day: 9 })?.id).toBe("b");
+      expect(f(q, {}, 10, { id: "x", day: 10 })?.id).toBe("b");
+    }
+  });
+
+  it("夜に決めたら翌朝、日付が変わってから決めたらその朝に出す", () => {
+    const d = dayNumber(new Date(2026, 11, 30, 12));
+    expect(nextMorning(420, new Date(2026, 11, 30, 22, 0))).toBe(d + 1);
+    expect(nextMorning(420, new Date(2026, 11, 31, 0, 30))).toBe(d + 1);
+    expect(nextMorning(420, new Date(2026, 11, 31, 7, 0))).toBe(d + 2);
+  });
+
+  it("届いた時刻から、朝の合図か夜の合図かを見分ける", () => {
+    const src = /function kindAt[\s\S]*?\n}/.exec(readFileSync("scripts/sw.template.js", "utf8"))![0];
+    const kindAt = new Function(`${src}; return kindAt;`)() as (m: number, morning: number, night: number | null) => string;
+    for (const [m, want] of [[420, "morning"], [419, "morning"], [599, "morning"], [1320, "night"], [1319, "night"], [1439, "night"], [30, "night"]] as const)
+      expect(kindAt(m, 420, 1320)).toBe(want);
+    expect(kindAt(1320, 420, null)).toBe("morning");
   });
 
   it("ボタンで末尾にタグを付け外しし、カーソルは動かない", () => {

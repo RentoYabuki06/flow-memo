@@ -1,3 +1,4 @@
+import { shareSchedule, shareTrial, type Schedule } from "./dailyTheme";
 import type { Repo } from "./repo";
 import { getSupabase } from "./sync/supabase";
 
@@ -10,6 +11,7 @@ export function pushSupport(): PushSupport {
 }
 
 export const DEFAULT_MINUTE = 7 * 60;
+export const DEFAULT_NIGHT = 22 * 60;
 
 async function invoke<T>(action: "key" | "test"): Promise<T> {
   const { data, error } = await (await getSupabase()).functions.invoke("daily-theme", { body: { action } });
@@ -37,7 +39,7 @@ export async function enablePush(repo: Repo, tz: string): Promise<"on" | "denied
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
   await saveRow(sub);
   const sb = await getSupabase();
-  const { error } = await sb.from("push_settings").upsert({ time_zone: tz }, { onConflict: "user_id", ignoreDuplicates: true });
+  const { error } = await sb.from("push_settings").upsert({ time_zone: tz, night_minute: DEFAULT_NIGHT }, { onConflict: "user_id", ignoreDuplicates: true });
   if (error) throw error;
   await repo.setSetting("pushEndpoint", sub.endpoint);
   return "on";
@@ -59,20 +61,28 @@ export async function refreshSubscription(repo: Repo) {
   if (!saved || pushSupport() !== "ok") return;
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
   if (!sub) return repo.setSetting("pushEndpoint", "");
-  if (sub.endpoint === saved) return;
-  await saveRow(sub);
-  await repo.setSetting("pushEndpoint", sub.endpoint);
+  if (sub.endpoint !== saved) {
+    await saveRow(sub);
+    await repo.setSetting("pushEndpoint", sub.endpoint);
+  }
+  await loadSchedule(repo.index.tz);
 }
 
-export async function loadMinute(): Promise<number> {
-  const { data, error } = await (await getSupabase()).from("push_settings").select("send_minute").maybeSingle();
+export async function loadSchedule(tz: string): Promise<Schedule> {
+  const { data, error } = await (await getSupabase()).from("push_settings").select("send_minute,night_minute,time_zone").maybeSingle();
   if (error) throw error;
-  return data?.send_minute ?? DEFAULT_MINUTE;
+  const s: Schedule = { morning: data?.send_minute ?? DEFAULT_MINUTE, night: data ? data.night_minute : DEFAULT_NIGHT, tz: data?.time_zone ?? tz };
+  await shareSchedule(s);
+  return s;
 }
 
-export async function saveMinute(minute: number, tz: string) {
-  const { error } = await (await getSupabase()).from("push_settings").upsert({ send_minute: minute, time_zone: tz }, { onConflict: "user_id" });
+export async function saveSchedule(s: Schedule) {
+  const { error } = await (await getSupabase()).from("push_settings").upsert({ send_minute: s.morning, night_minute: s.night, time_zone: s.tz }, { onConflict: "user_id" });
   if (error) throw error;
+  await shareSchedule(s);
 }
 
-export const sendTest = () => invoke<{ sent: number }>("test");
+export async function sendTest(kind: "morning" | "night") {
+  await shareTrial(kind);
+  return invoke<{ sent: number }>("test");
+}

@@ -34,6 +34,18 @@ describe("送る時刻", () => {
     await db.as(a, (c) => c.query("update push_settings set send_minute = 1435, time_zone = 'America/New_York'"));
     expect(await due("2026-12-31T04:55:00Z")).toEqual([APPLE]);
   });
+  it("夜の通知は朝と別に1日1回送り、設定していなければ送らない", async () => {
+    await subscribe(a, APPLE);
+    expect(await due("2026-12-30T07:00:00+09:00")).toEqual([APPLE]);
+    expect(await due("2026-12-30T22:00:00+09:00")).toEqual([]);
+    await db.as(a, (c) => c.query("update push_settings set night_minute = 1320"));
+    expect(await due("2026-12-30T21:55:00+09:00")).toEqual([]);
+    expect(await due("2026-12-30T22:00:00+09:00")).toEqual([APPLE]);
+    expect(await due("2026-12-30T22:05:00+09:00")).toEqual([]);
+    expect(await due("2026-12-31T07:00:00+09:00")).toEqual([APPLE]);
+    expect(await due("2026-12-31T22:00:00+09:00")).toEqual([APPLE]);
+    await expect(db.as(a, (c) => c.query("update push_settings set last_night_on = null"))).rejects.toThrow("permission denied");
+  });
   it("端末がなければ送信済みにしない", async () => {
     await db.as(a, (c) => c.query("insert into push_settings (send_minute) values (420)"));
     expect(await due("2026-12-30T07:00:00+09:00")).toEqual([]);

@@ -15,6 +15,7 @@ import type { Memo } from "@/lib/types";
 import { Ctx, flushDrafts, useApp, useDesktop, type AppContext, type Toast } from "./context";
 import { Editor, loadDraft, type EditorHandle, type LoadedDraft } from "./Editor";
 import { SettingsView } from "./Settings";
+import { TomorrowView } from "./TomorrowView";
 import { openSearch, Sidebar } from "./Sidebar";
 import { applyTheme } from "./theme";
 import { Notices, Timeline, useHomeFilter } from "./Timeline";
@@ -121,7 +122,7 @@ export function App() {
   );
 }
 
-const TITLES: Record<string, string> = { "": "すべてのメモ", memo: "メモ", review: "今日の振り返り", random: "ランダムに読む", stats: "統計", trash: "ゴミ箱", settings: "設定", conflicts: "重なった変更" };
+const TITLES: Record<string, string> = { "": "すべてのメモ", memo: "メモ", review: "今日の振り返り", random: "ランダムに読む", stats: "統計", trash: "ゴミ箱", settings: "設定", conflicts: "重なった変更", tomorrow: "明日の朝のテーマ" };
 
 function useScrolled(): boolean {
   return useSyncExternalStore(
@@ -178,7 +179,10 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
       const text = themeAt(n);
       if (text) composeTheme(text);
     };
-    const onMessage = (e: MessageEvent<{ type?: string; theme?: unknown; question?: unknown }>) => e.data?.type === "theme" && start(e.data.theme, e.data.question);
+    const onMessage = (e: MessageEvent<{ type?: string; theme?: unknown; question?: unknown }>) => {
+      if (e.data?.type === "theme") start(e.data.theme, e.data.question);
+      if (e.data?.type === "tomorrow") navigate("tomorrow");
+    };
     navigator.serviceWorker?.addEventListener("message", onMessage);
     const params = new URLSearchParams(window.location.search);
     const opened = params.get("theme");
@@ -250,6 +254,7 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
           {route.view === "stats" && <StatsView />}
           {route.view === "trash" && <TrashView />}
           {route.view === "settings" && <SettingsView />}
+          {route.view === "tomorrow" && <TomorrowView />}
           {route.view === "conflicts" && <ConflictsView />}
         </div>
       </main>
