@@ -93,6 +93,7 @@ npm run build
 
 - 配信元のドメイン直下（`/`）に置いてください。サブフォルダーには対応していません。
 - ホスティング側でビルドする場合は、ビルドコマンドを `npm run build`、公開フォルダーを `out` にし、環境変数も設定します。`next build` だけではオフライン動作と CSP が入りません。
+- 接続先はrepoに入れず、ホスティング側の環境変数に置きます。Vercel では Settings → Environment Variables に `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` を登録します。未設定なら本番のビルドは失敗し、公開中の版はそのまま残ります。
 - `sw.js` は長くキャッシュさせないでください（`Cache-Control: no-cache`）。
 
 公開したら、iPhone は Safari の共有ボタンから「ホーム画面に追加」、Android は Chrome のメニューからインストールします。Mac は Safari の「ファイル → Dock に追加」、または Chrome のアドレスバーから入れられます。対応する端末では、アイコンの長押しから「書く」を直接開けます。
