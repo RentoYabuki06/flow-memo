@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 
 const OUT = path.resolve(process.env.OUT_DIR ?? "out");
-const PORT = Number(process.argv[2] ?? process.env.PORT ?? 3000);
+const PORT = Number(process.argv[2] ?? process.env.PORT ?? 4321);
 const HOST = process.env.HOST ?? "127.0.0.1";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json", ".txt": "text/plain", ".woff2": "font/woff2" };
 
@@ -25,4 +25,7 @@ createServer((req, res) => {
     "x-frame-options": "DENY",
   });
   createReadStream(file).pipe(res);
+}).on("error", (e) => {
+  console.error(e.code === "EADDRINUSE" ? `ポート ${PORT} はほかのアプリが使っています。npm start -- 5000 のように別の番号を指定してください。` : e.message);
+  process.exit(1);
 }).listen(PORT, HOST, () => console.log(`http://localhost:${PORT}`));

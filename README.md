@@ -17,7 +17,7 @@ Node.js 20.9 以降が必要です。ログインや設定は要りません。
 ```bash
 npm install
 npm run build
-npm start        # http://localhost:3000
+npm start        # http://localhost:4321
 ```
 
 メモは、開いたブラウザーの中（IndexedDB）に保存されます。
@@ -60,7 +60,7 @@ CLI を使わない場合は、`supabase/migrations/` の SQL を管理画面の
 
 管理画面の Authentication で次の2つを見ます。メールの文面は標準のままで動きます。
 
-- **URL Configuration**: Site URL を、アプリを開く URL にします。手元で使うなら `http://localhost:3000`、公開したらその URL です。複数の URL で使うなら Redirect URLs にも加えます。
+- **URL Configuration**: Site URL を、アプリを開く URL にします。手元で使うなら `http://localhost:4321`、公開したらその URL です。複数の URL で使うなら Redirect URLs にも加えます。
 - **Sign In / Providers**: 自分の登録が済んだら「Allow new users to sign up」を切ります。ほかの人が登録できなくなります。
 
 Supabase に付属のメール送信は、プロジェクトのチームメンバー宛てに1時間2通までです。自分の Supabase アカウントのアドレスで使うなら足ります。それ以外のアドレスを使うなら、[独自の SMTP](https://supabase.com/docs/guides/auth/auth-smtp) を設定してください。
