@@ -94,7 +94,8 @@ begin
     execute format('alter table public.%I force row level security', t);
     execute format(
       'create policy owner_only on public.%I for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
-    execute format('revoke all on public.%I from anon, public', t);
+    -- TRUNCATE は RLS の対象外。既定で付く権限も含めて一度すべて外す
+    execute format('revoke all on public.%I from anon, authenticated, public', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;

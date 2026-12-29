@@ -194,6 +194,7 @@ describe("アクセス制御", () => {
     for (const t of ["memos", "memo_versions", "tag_pins", "memo_quotes", "attachments", "applied_ops", "sync_counters"]) {
       expect((await db.as(u2, (c) => c.query(`select * from ${t}`))).rows, t).toEqual([]);
       await expect(db.as(null, (c) => c.query(`select * from ${t}`)), t).rejects.toThrow(/permission denied/);
+      await expect(db.as(u1, (c) => c.query(`truncate ${t} cascade`)), t).rejects.toThrow(/permission denied/);
     }
     expect((await db.as(u2, (c) => c.query("select pull_changes(0, 100) r"))).rows[0].r.changes).toEqual([]);
     await expect(db.as(null, (c) => c.query("select pull_changes(0, 100)"))).rejects.toThrow(/permission denied/);

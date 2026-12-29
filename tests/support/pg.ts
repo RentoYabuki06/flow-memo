@@ -32,6 +32,8 @@ const STUBS = `
 create role anon nologin; create role authenticated nologin;
 create schema auth; create schema storage;
 grant usage on schema auth, storage, public to anon, authenticated;
+-- 実際のプロジェクトで新しい表に自動で付く権限
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text unique not null);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
