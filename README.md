@@ -98,6 +98,25 @@ npm run build
 
 公開したら、iPhone は Safari の共有ボタンから「ホーム画面に追加」、Android は Chrome のメニューからインストールします。Mac は Safari の「ファイル → Dock に追加」、または Chrome のアドレスバーから入れられます。対応する端末では、アイコンの長押しから「書く」を直接開けます。
 
+## 毎日のテーマの通知
+
+毎日決まった時刻（初期値は 7:00）に、100個のテーマ集から1つを通知します。通知を開くと、テーマを添えた入力欄が開きます。「設定 → 毎日のテーマ → この端末で通知を受け取る」で始めます。ログインが必要で、iPhone ではホーム画面に追加したアプリの中でだけ使えます。
+
+- テーマは `src/lib/themes.json` にあり、日付で決まります。一巡するまで同じものは出ません。
+- サーバーから届くのは中身のない合図だけです。テーマは端末の中で選びます。
+- 合図は、データベースの定期実行（5分ごと）が Edge Function `daily-theme` を呼んで送ります。署名用の鍵は最初に使ったときに自動で作られ、APIから見えないスキーマに保存されます。
+
+用意するには、マイグレーションのあとに関数を置き、SQL Editor でその場所を登録します。
+
+```bash
+npx supabase functions deploy daily-theme
+```
+
+```sql
+update flow_memo_private.push_config
+set function_url = 'https://<プロジェクトのID>.supabase.co/functions/v1/daily-theme';
+```
+
 ## バックアップと復元
 
 - **書き出す**: 「設定 → バックアップ → 書き出す」。ZIP に、全データ（`backup.json`）、画像（`attachments/`）、月ごとに読める Markdown（`markdown/`）が入ります。書きかけの下書きは含みません。
@@ -127,4 +146,5 @@ npm run seed -- 240      # テストデータ .tmp/seed.zip を作る（「フ�
 | `src/lib/sync/` | 送受信、3方向マージ、Supabase との接続 |
 | `src/components/Editor.tsx` | 入力欄。下書き、日本語入力、画像 |
 | `supabase/migrations/` | テーブル、行レベルセキュリティ、同期用の関数 |
+| `supabase/functions/daily-theme/` | 毎日のテーマの合図を送る |
 | `scripts/postbuild.mjs` | CSP とオフライン用ファイル一覧の埋め込み |

@@ -175,7 +175,7 @@ export function Editor({ initial, onSaved, onCancel, onOverlay, startOpen = fals
 
   useImperativeHandle(ref, () => ({
     open(quote) {
-      if (quote && !draft.current.quotes.some((q) => q.id === quote.id)) change({ quotes: [...draft.current.quotes, quote] });
+      if (quote && !draft.current.quotes.some((q) => q.id === quote.id && (q.id || q.text === quote.text))) change({ quotes: [...draft.current.quotes, quote] });
       setOverlay(true);
       const el = area.current;
       el?.focus({ preventScroll: true });

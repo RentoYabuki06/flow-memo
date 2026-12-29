@@ -41,9 +41,11 @@ const files = walk(OUT)
   .map((f) => `/${path.relative(OUT, f).split(path.sep).join("/")}`)
   .filter((f) => /\.(js|css|png|svg|ico|webmanifest|woff2)$/.test(f) && f !== "/sw.js");
 const version = createHash("sha256");
+version.update(readFileSync("scripts/sw.template.js")).update(readFileSync("src/lib/themes.json"));
 for (const f of [...files, "/index.html"].sort()) version.update(f).update(readFileSync(path.join(OUT, f)));
 const sw = readFileSync("scripts/sw.template.js", "utf8")
   .replace("__VERSION__", version.digest("hex").slice(0, 16))
-  .replace("__FILES__", JSON.stringify(["/", ...files]));
+  .replace("__FILES__", JSON.stringify(["/", ...files]))
+  .replace("__THEMES__", JSON.stringify(JSON.parse(readFileSync("src/lib/themes.json", "utf8"))));
 writeFileSync(path.join(OUT, "sw.js"), sw);
 console.log(`out/ を仕上げました（${files.length + 1}ファイルをオフライン用に登録）`);

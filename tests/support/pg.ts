@@ -29,11 +29,12 @@ export function freePort(): Promise<number> {
 
 // Supabase が用意する auth / storage のうち、マイグレーションが参照する部分だけを再現する
 const STUBS = `
-create role anon nologin; create role authenticated nologin;
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create schema storage;
-grant usage on schema auth, storage, public to anon, authenticated;
+grant usage on schema auth, storage, public to anon, authenticated, service_role;
 -- 実際のプロジェクトで新しい表に自動で付く権限
 alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text unique not null);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
@@ -45,7 +46,7 @@ create function storage.foldername(name text) returns text[] language sql immuta
   $$ select (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1] $$;
 `;
 
-export type TestDb = { pool: pg.Pool; as: <T>(uid: string | null, fn: (c: pg.PoolClient) => Promise<T>) => Promise<T>; addUser: (email: string) => Promise<string>; stop: () => Promise<void> };
+export type TestDb = { pool: pg.Pool; as: <T>(uid: string | null, fn: (c: pg.PoolClient) => Promise<T>) => Promise<T>; asServer: (fn: string, args: Record<string, unknown>) => Promise<unknown>; addUser: (email: string) => Promise<string>; stop: () => Promise<void> };
 
 export async function startPg(): Promise<TestDb> {
   const bin = binDir();
@@ -76,6 +77,23 @@ export async function startPg(): Promise<TestDb> {
         const r = await fn(c);
         await c.query("commit");
         return r;
+      } catch (e) {
+        await c.query("rollback");
+        throw e;
+      } finally {
+        c.release();
+      }
+    },
+    /** サーバー用の鍵での関数呼び出し（PostgREST の /rpc に相当） */
+    async asServer(fn, args) {
+      if (!/^push_\w+$/.test(fn)) throw new Error(fn);
+      const c = await pool.connect();
+      try {
+        await c.query("begin; set local role service_role");
+        const names = Object.keys(args);
+        const r = await c.query(`select * from public.${fn}(${names.map((k, i) => `${k} := $${i + 1}`).join(", ")})`, Object.values(args));
+        await c.query("commit");
+        return ["push_config", "push_save_vapid", "push_forget"].includes(fn) ? r.rows[0]?.[fn] : r.rows;
       } catch (e) {
         await c.query("rollback");
         throw e;

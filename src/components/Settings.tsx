@@ -4,14 +4,16 @@ import { createBackup, readBackup, type LoadedBackup } from "@/lib/backup";
 import { clearAuthLink, takeAuthLink } from "@/lib/authLink";
 import { dayKey, DEFAULT_TZ, formatDateTime, isValidTimeZone } from "@/lib/dates";
 import { Repo, type ImportData, type ImportResult } from "@/lib/repo";
+import { disablePush } from "@/lib/push";
 import { navigate } from "@/lib/route";
 import { getSupabase, syncConfigured } from "@/lib/sync/supabase";
 import { useApp, useIndex, useLive, useSync } from "./context";
+import { ThemeSection } from "./ThemeSection";
 import { readTheme, setTheme, type Theme } from "./theme";
 import { Button, field, Modal, Segmented } from "./ui";
 import { currentMonth } from "./views";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-[10px] border border-line bg-card p-4 text-sm leading-relaxed desk:p-5"><h2 className="mb-3 font-semibold">{title}</h2>{children}</section>;
 }
 
@@ -207,6 +209,8 @@ function SignOut() {
   const safe = !pending && !conflicts;
   const run = async () => {
     const drop = wipe && safe;
+    // この端末に、前の利用者あての通知が届かないようにする
+    await disablePush(repo).catch(() => {});
     await (await getSupabase()).auth.signOut({ scope: "local" });
     await switchAccount(null);
     if (drop) await new Repo(repo.uid).destroy();
@@ -347,6 +351,7 @@ export function SettingsView() {
     <>
       {syncConfigured && <ResetPassword />}
       <SyncSection />
+      <ThemeSection />
       <BackupSection />
       <Section title="印刷・PDF">
         <p>ひと月分の文章を日付順にまとめます。ブラウザーの印刷画面からPDFに保存できます。</p>
