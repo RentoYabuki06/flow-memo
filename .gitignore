@@ -13,6 +13,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.production
 *.pem
 
 # Dependencies
@@ -37,3 +38,11 @@ coverage/
 
 # Logs
 *.log
+
+# Next.js / Playwright
+next-env.d.ts
+test-results/
+playwright-report/
+.tmp/
+supabase/.temp/
+supabase/.branches/
