@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { filterFromParams } from "@/lib/search";
+import { QUESTION_TAG } from "@/lib/tags";
 import { navigate, tagHref, useRoute } from "@/lib/route";
 import type { HeatMetric } from "@/lib/stats";
 import type { TagInfo } from "@/lib/store";
@@ -10,7 +11,6 @@ import { useApp, useIndex, useLive, useSync } from "./context";
 import { Heatmap } from "./Heatmap";
 import { Icon, Link, type IconName } from "./ui";
 
-export const QUESTION_TAG = "問い";
 
 function Item({ to, icon, label, count, active, onNavigate, onClick }: { to: string; icon: IconName; label: string; count?: number; active: boolean; onNavigate?: () => void; onClick?: () => void }) {
   return (

@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_MINUTE, disablePush, enablePush, loadMinute, pushSupport, saveMinute, sendTest } from "@/lib/push";
 import { syncConfigured } from "@/lib/sync/supabase";
-import { THEMES, themeIndex } from "@/lib/themes";
-import { useApp, useIndex, useLive } from "./context";
+import { openQuestions, pickTheme, readAsked, type Asked } from "@/lib/dailyTheme";
+import { tagHref } from "@/lib/route";
+import { QUESTION_TAG } from "@/lib/tags";
+import { useApp, useIndex, useLive, useToday } from "./context";
 import { Section } from "./Settings";
-import { Button, field } from "./ui";
+import { Button, field, Link } from "./ui";
 
 const toText = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
@@ -60,13 +62,31 @@ function PushControls() {
 }
 
 export function ThemeSection() {
-  const { account, composeTheme } = useApp();
-  const theme = THEMES[themeIndex()]!;
+  const { account, compose, composeTheme } = useApp();
+  const { index, version } = useIndex();
+  const today = useToday();
+  const [asked, setAsked] = useState<Asked>({});
+  useEffect(() => {
+    let on = true;
+    void readAsked().then((a) => on && setAsked(a));
+    return () => void (on = false);
+  }, [today]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const questions = useMemo(() => openQuestions(index), [index, version]);
+  const theme = pickTheme(questions, asked);
+  const waiting = questions.filter((q) => asked[q.id] === undefined).length;
+  const write = () => {
+    const memo = theme.id ? index.get(theme.id) : undefined;
+    if (memo) compose(memo);
+    else composeTheme(theme.text);
+  };
   return (
     <Section title="毎日のテーマ">
       <p className="text-xs text-sub">今日のテーマ</p>
-      <p className="mt-1 text-base">{theme}</p>
-      <Button className="mt-3" onClick={() => composeTheme(theme)}>このテーマで書く</Button>
+      <p className="mt-1 text-base">{theme.text}</p>
+      <Button className="mt-3" onClick={write}>このテーマで書く</Button>
+      <p className="mt-4 text-xs text-sub">考えたいことを思いついたら、メモに書いて入力欄の「？」を押し、保存してください。新しいものから1日に1つ届き、なくなると用意した100個から届きます。</p>
+      <p><Link to={tagHref(QUESTION_TAG)} className="inline-flex min-h-11 items-center text-green-ink underline underline-offset-2">自分の考えたいこと（まだ届いていないもの {waiting}件）</Link></p>
       {syncConfigured && (account ? <PushControls /> : <p className="mt-3 text-xs text-sub">ログインすると、毎日決まった時刻に通知で受け取れます。</p>)}
     </Section>
   );

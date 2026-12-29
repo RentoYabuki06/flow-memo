@@ -8,7 +8,7 @@ import { pinnedFirst, type IndexedMemo } from "@/lib/store";
 import type { Conflict, Draft, Filter, TagPin } from "@/lib/types";
 import { useApp, useIndex, useLive } from "./context";
 import { MemoCard } from "./Memo";
-import { QUESTION_TAG } from "./Sidebar";
+import { QUESTION_TAG } from "@/lib/tags";
 import { Button, Confirm, Empty, field, Icon, IconButton, Link, Modal } from "./ui";
 
 const PAGE = 30;
@@ -233,7 +233,7 @@ export function Timeline({ searching, setSearching }: { searching: boolean; setS
       ) : empty ? (
         <Empty>書いたものは、ここに新しい順で並びます。</Empty>
       ) : (
-        <Empty>{day ? "この日の記録はありません。" : filter.tags[0] === QUESTION_TAG && filter.tags.length === 1 && !filter.text ? "「#問い」と書いたメモがここに集まります。" : "条件に合うメモはありません。"}</Empty>
+        <Empty>{day ? "この日の記録はありません。" : filter.tags[0] === QUESTION_TAG && filter.tags.length === 1 && !filter.text ? "考えたいことを書き、入力欄の「？」を押して保存すると、ここに集まります。" : "条件に合うメモはありません。"}</Empty>
       )}
     </>
   );

@@ -29,7 +29,8 @@ self.addEventListener("fetch", (e) => {
 });
 
 // ---- 毎日のテーマ ----
-// 届くのは合図だけで、中身は空。テーマは端末の中で日付から選ぶので、通知の中継先に内容は渡らない
+// 届くのは合図だけで、中身は空。テーマは端末の中で選ぶので、通知の中継先に内容は渡らない。
+// 自分で残した「問い」を先に出し、なければテーマ集から日付で選ぶ（src/lib/dailyTheme.ts と同じ計算）
 const THEMES = __THEMES__;
 
 function themeIndex(now) {
@@ -37,26 +38,46 @@ function themeIndex(now) {
   return day % THEMES.length;
 }
 
-self.addEventListener("push", (e) => {
-  const theme = themeIndex(new Date());
-  e.waitUntil(
-    self.registration.showNotification("今日、このテーマで書いてみませんか", {
-      body: THEMES[theme],
-      icon: "/icons/icon-192.png",
-      tag: "daily-theme",
-      data: { theme },
-    }),
-  );
-});
+function pickQuestion(queue, asked, day) {
+  return queue.find((q) => asked[q.id] === day) ?? queue.find((q) => asked[q.id] === undefined);
+}
+
+async function nextQuestion(now) {
+  try {
+    const store = await caches.open("daily-theme");
+    const read = async (key) => (await store.match(key))?.json();
+    const asked = (await read("/__theme/asked")) ?? {};
+    const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+    const q = pickQuestion((await read("/__theme/queue")) ?? [], asked, day);
+    if (q) await store.put("/__theme/asked", new Response(JSON.stringify({ ...asked, [q.id]: day })));
+    return q;
+  } catch {
+    return undefined; // 読めなくても、テーマ集からは必ず出す
+  }
+}
+
+async function showTheme() {
+  const now = new Date();
+  const question = await nextQuestion(now);
+  const theme = themeIndex(now);
+  await self.registration.showNotification("今日、このテーマで書いてみませんか", {
+    body: question?.text ?? THEMES[theme],
+    icon: "/icons/icon-192.png",
+    tag: "daily-theme",
+    data: question ? { question: question.id } : { theme },
+  });
+}
+
+self.addEventListener("push", (e) => e.waitUntil(showTheme()));
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const theme = e.notification.data?.theme;
+  const { theme, question } = e.notification.data ?? {};
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (list) => {
       const open = list[0];
-      if (!open) return self.clients.openWindow(`/?theme=${theme}`);
-      open.postMessage({ type: "theme", theme });
+      if (!open) return self.clients.openWindow(question ? `/?question=${encodeURIComponent(question)}` : `/?theme=${theme}`);
+      open.postMessage({ type: "theme", theme, question });
       return open.focus();
     }),
   );

@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { checkImage, IMAGE_TYPES, MAX_IMAGES } from "@/lib/images";
-import { continueList, cycleList, findTrigger, toggleBold, type Edit, type Trigger } from "@/lib/edit";
+import { continueList, cycleList, findTrigger, toggleBold, toggleQuestion, type Edit, type Trigger } from "@/lib/edit";
 import { canSave, emptyDraft, newId, quoteFrom, type Repo } from "@/lib/repo";
-import { countChars, normalizeForSearch, tagKey } from "@/lib/text";
+import { QUESTION_TAG } from "@/lib/tags";
+import { countChars, extractTags, normalizeForSearch, tagKey } from "@/lib/text";
 import { formatDateTime } from "@/lib/dates";
 import type { Draft, Memo, Quote } from "@/lib/types";
 import { flushers, useApp, useDesktop, useImageUrl, useIndex } from "./context";
@@ -414,6 +415,7 @@ export function Editor({ initial, onSaved, onCancel, onOverlay, startOpen = fals
     apply({ from, to, insert: pad + mark, selStart: at, selEnd: at });
   };
   const chars = useMemo(() => countChars(body), [body]);
+  const isQuestion = useMemo(() => extractTags(body).some((t) => tagKey(t) === QUESTION_TAG), [body]);
   const savable = canSave(body, images) && !saving;
   // ツールバーを押しても入力欄のフォーカスとキーボードを保つ
   const keep = (e: React.PointerEvent | React.MouseEvent) => e.preventDefault();
@@ -511,6 +513,7 @@ export function Editor({ initial, onSaved, onCancel, onOverlay, startOpen = fals
             <IconButton icon="list" label="リスト（もう一度押すと番号付き）" className="max-desk:w-9" onClick={() => apply(cycleList(body, area.current!.selectionStart, area.current!.selectionEnd))} />
             <IconButton icon="bold" label="太字" className="max-desk:w-9" onClick={() => apply(toggleBold(body, area.current!.selectionStart, area.current!.selectionEnd))} />
             <IconButton icon="quote" label="メモを引用" className="max-desk:w-9" onClick={() => insertMark("@")} />
+            <IconButton icon="question" label="考えたいこと（#問い）にする" className={`max-desk:w-9 ${isQuestion ? "text-green-ink" : ""}`} aria-pressed={isQuestion} onClick={() => apply(toggleQuestion(body, area.current!.selectionStart))} />
             <IconButton icon="image" label="画像" className="max-desk:w-9" onClick={() => file.current?.click()} />
             <input ref={file} type="file" accept={IMAGE_TYPES.join()} multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
             <span className="ml-auto px-1 text-xs whitespace-nowrap text-sub desk:px-2" aria-label={`${chars}文字`}>{chars.toLocaleString()}<span className="max-[359px]:hidden">文字</span></span>
