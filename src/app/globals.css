@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --breakpoint-desk: 56rem;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-sub: var(--sub);
+  --color-hover: var(--hover);
+  --color-green: var(--green);
+  --color-green-ink: var(--green-ink);
+  --color-green-soft: var(--green-soft);
+  --color-danger: var(--danger);
+  --color-mark: var(--mark);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f2f3f2;
+  --card: #ffffff;
+  --line: #e0e3e1;
+  --ink: #252a27;
+  --sub: #626a65;
+  --hover: #e8ebe9;
+  --green: #1b7f52;
+  --green-ink: #17714a;
+  --green-soft: #e6f3ec;
+  --danger: #b3372f;
+  --mark: #fbe9a6;
+  --heat-0: #e1e4e2;
+  --heat-1: #bce3cd;
+  --heat-2: #7cc9a0;
+  --heat-3: #3ba271;
+  --heat-4: #176c46;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151716;
+  --card: #1e2120;
+  --line: #303533;
+  --ink: #e3e7e4;
+  --sub: #a0a8a3;
+  --hover: #282c2a;
+  --green: #237a52;
+  --green-ink: #74cfa2;
+  --green-soft: #1d3329;
+  --danger: #ef8c84;
+  --mark: #6b5a17;
+  --heat-0: #2a2f2c;
+  --heat-1: #1d4a35;
+  --heat-2: #267050;
+  --heat-3: #38a274;
+  --heat-4: #71d9a8;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  min-height: 100dvh;
+  line-height: 1.6;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 2px;
+}
+textarea:focus-visible {
+  outline: none;
+}
+.prose-ja {
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+}
+@layer components {
+  .memo-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 9rem;
+  }
+}
+dialog {
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] {
+    animation: drawer 0.16s ease-out;
+  }
+  @keyframes drawer {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  :root,
+  [data-theme="dark"] {
+    --bg: #fff;
+    --card: #fff;
+    --ink: #000;
+    --sub: #444;
+    --line: #bbb;
+    --green-ink: #000;
+    color-scheme: light;
+  }
+  .print-memo {
+    break-inside: auto;
+    orphans: 3;
+    widows: 3;
+  }
+  .print-day {
+    break-after: avoid;
+  }
+  @page {
+    size: A4;
+    margin: 20mm 18mm;
+  }
+}

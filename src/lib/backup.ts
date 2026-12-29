@@ -1,4 +1,4 @@
-import type { AsyncZippable, Unzipped } from "fflate";
+import type { Unzipped, Zippable } from "fflate";
 import { dayKey, formatDateTime } from "./dates";
 import { checkImage, IMAGE_EXT, IMAGE_TYPES } from "./images";
 import type { ImportData } from "./repo";
@@ -37,8 +37,8 @@ export function toMarkdown(month: string, memos: Memo[], files: Map<string, stri
 }
 
 export async function createBackup(data: ImportData, tz: string): Promise<{ blob: Blob; missing: number }> {
-  const { zip, strToU8 } = await import("fflate");
-  const entries: AsyncZippable = {};
+  const { zipSync, strToU8 } = await import("fflate");
+  const entries: Zippable = {};
   const files = new Map<string, string>();
   const attachments: Manifest["attachments"] = [];
   let missing = 0;
@@ -64,7 +64,8 @@ export async function createBackup(data: ImportData, tz: string): Promise<{ blob
     memos: data.memos, versions: data.versions, attachments, tagPins: data.tagPins,
   };
   entries["backup.json"] = strToU8(JSON.stringify(manifest, null, 1));
-  const bytes = await new Promise<Uint8Array>((ok, ng) => zip(entries, { level: 6 }, (e, d) => (e ? ng(e) : ok(d))));
+  // 非同期版は blob: の Worker を使い、CSP に止められる。画像は無圧縮なので同期処理で足りる
+  const bytes = zipSync(entries, { level: 6 });
   return { blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/zip" }), missing };
 }
 
@@ -141,21 +142,20 @@ export function parseManifest(json: unknown): Manifest {
 }
 
 export async function readBackup(file: Blob): Promise<LoadedBackup> {
-  const { unzip, strFromU8 } = await import("fflate");
+  const { unzipSync, strFromU8 } = await import("fflate");
   const bytes = new Uint8Array(await file.arrayBuffer());
   let total = 0;
-  const files = await new Promise<Unzipped>((ok, ng) =>
-    unzip(
-      bytes,
-      {
-        filter: (f) => {
-          total += f.originalSize;
-          return total <= MAX_UNZIPPED && (f.name === "backup.json" || f.name.startsWith("attachments/"));
-        },
+  let files: Unzipped;
+  try {
+    files = unzipSync(bytes, {
+      filter: (f) => {
+        total += f.originalSize;
+        return total <= MAX_UNZIPPED && (f.name === "backup.json" || f.name.startsWith("attachments/"));
       },
-      (e, d) => (e ? ng(new Error("ZIPファイルを開けませんでした。")) : ok(d)),
-    ),
-  );
+    });
+  } catch {
+    throw new Error("ZIPファイルを開けませんでした。");
+  }
   if (total > MAX_UNZIPPED) throw new Error("バックアップが大きすぎて読み込めません。");
   if (!files["backup.json"]) throw new Error("backup.json が見つかりません。flow-memo のバックアップZIPを選んでください。");
   let json: unknown;
