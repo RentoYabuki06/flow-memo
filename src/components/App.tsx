@@ -15,6 +15,7 @@ import type { Memo } from "@/lib/types";
 import { Ctx, flushDrafts, useApp, useDesktop, type AppContext, type Toast } from "./context";
 import { Editor, loadDraft, type EditorHandle, type LoadedDraft } from "./Editor";
 import { SettingsView } from "./Settings";
+import { useDrawerSwipe } from "./useDrawerSwipe";
 import { TomorrowView } from "./TomorrowView";
 import { openSearch, Sidebar } from "./Sidebar";
 import { applyTheme } from "./theme";
@@ -167,6 +168,7 @@ function Layout({ draft, editor, overlay, setOverlay }: { draft: LoadedDraft; ed
   const desktop = useDesktop();
   const scrolled = useScrolled();
   const drawer = useRef<HTMLDialogElement>(null);
+  useDrawerSwipe(drawer, !desktop);
   const [searchOpen, setSearchOpen] = useState(false);
   const [write] = useState(() => new URLSearchParams(window.location.search).get("write") === "1");
   const home = route.view === "" || !(route.view in TITLES);
